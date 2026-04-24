@@ -27,10 +27,8 @@ class Config(BaseModel):
     """
 
     llm_texts_url: List[str] = Field(
-        default_factory=lambda: [
-            'https://aws.github.io/bedrock-agentcore-starter-toolkit/llms.txt'
-        ]
-    )  # Curated list of llms.txt files to index at startup
+        default_factory=lambda: []
+    )  # Curated list of llms.txt files to index at startup (bundled fallback used when empty)
     timeout: float = Field(default=30.0)  # HTTP request timeout in seconds
     user_agent: str = Field(default='agentcore-mcp-docs/1.0')  # User agent for HTTP requests
 

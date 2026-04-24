@@ -12,8 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import importlib.resources
 from ..config import doc_config
 from . import doc_fetcher, indexer, text_processor
+from loguru import logger
 from typing import Dict
 
 
@@ -27,12 +29,50 @@ _LINKS_LOADED = False
 SNIPPET_HYDRATE_MAX = 5  # how many top results to hydrate with content
 
 
+def _load_bundled_llms_txt() -> str:
+    """Load the bundled llms.txt from the guides package.
+
+    Returns:
+        The bundled llms.txt content as a string.
+    """
+    ref = importlib.resources.files(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.guides'
+    ).joinpath('llms.txt')
+    return ref.read_text(encoding='utf-8')
+
+
+def _parse_llms_txt_with_fallback(src: str) -> list[tuple[str, str]]:
+    """Parse an llms.txt URL with fallback to bundled version.
+
+    Attempts to fetch and parse the remote llms.txt. If that fails
+    (e.g., 404 or network error), falls back to the bundled llms.txt.
+
+    Args:
+        src: URL of the remote llms.txt file.
+
+    Returns:
+        List of (title, url) tuples extracted from the llms.txt content.
+    """
+    try:
+        return doc_fetcher.parse_llms_txt(src)
+    except Exception as e:
+        logger.debug(f'Remote llms.txt fetch failed for {src}: {e}. Using bundled fallback.')
+        try:
+            bundled_content = _load_bundled_llms_txt()
+            return doc_fetcher.parse_llms_txt_content(bundled_content)
+        except Exception as e2:
+            logger.error(f'Bundled llms.txt fallback also failed: {e2}')
+            return []
+
+
 def load_links_only() -> None:
     """Parse llms.txt files and index curated titles without fetching content.
 
     This function initializes the search index with document titles and URLs from
-    configured llms.txt files. Content is not fetched during initialization for
-    faster startup times.
+    configured llms.txt files. It first attempts to fetch the remote llms.txt,
+    falling back to a bundled version if the remote is unavailable.
+
+    Content is not fetched during initialization for faster startup times.
 
     Side Effects:
         - Updates global _INDEX with document entries
@@ -44,22 +84,45 @@ def load_links_only() -> None:
     if _INDEX is None:
         _INDEX = indexer.IndexSearch()
 
-    for src in doc_config.llm_texts_url:
-        for title, url in doc_fetcher.parse_llms_txt(src):
-            # Record curated display title and placeholder cache
+    sources = doc_config.llm_texts_url
+    if not sources:
+        # No remote URLs configured — use bundled llms.txt directly
+        try:
+            bundled_content = _load_bundled_llms_txt()
+            entries = doc_fetcher.parse_llms_txt_content(bundled_content)
+        except Exception as e:
+            logger.error(f'Failed to load bundled llms.txt: {e}')
+            entries = []
+        for title, url in entries:
             _URL_TITLES[url] = title
             _URL_CACHE.setdefault(url, None)
-
-            # For curated titles from llms.txt, we already have the title
             display_title = text_processor.normalize(title)
             index_title = text_processor.index_title_variants(display_title, url)
-
-            # Index now with clean display title + hidden index variants; empty content for now
             _INDEX.add(
                 indexer.Doc(
                     uri=url, display_title=display_title, content='', index_title=index_title
                 )
             )
+    else:
+        for src in sources:
+            for title, url in _parse_llms_txt_with_fallback(src):
+                # Record curated display title and placeholder cache
+                _URL_TITLES[url] = title
+                _URL_CACHE.setdefault(url, None)
+
+                # For curated titles from llms.txt, we already have the title
+                display_title = text_processor.normalize(title)
+                index_title = text_processor.index_title_variants(display_title, url)
+
+                # Index now with clean display title + hidden index variants; empty content for now
+                _INDEX.add(
+                    indexer.Doc(
+                        uri=url,
+                        display_title=display_title,
+                        content='',
+                        index_title=index_title,
+                    )
+                )
 
     _LINKS_LOADED = True
 

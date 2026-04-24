@@ -84,3 +84,15 @@ class TestURLValidator:
         validator = URLValidator(['https://docs.aws.amazon.com'])
         result = validator.validate_urls([])
         assert result == []
+
+    def test_agentcore_cli_github_raw_url_allowed(self):
+        """Test that raw.githubusercontent.com/aws/agentcore-cli URLs pass default validation."""
+        url = 'https://raw.githubusercontent.com/aws/agentcore-cli/main/docs/commands.md'
+        result = validate_urls(url)
+        assert result == [url]
+
+    def test_other_github_raw_urls_rejected(self):
+        """Test that raw.githubusercontent.com with other org/repo paths are rejected."""
+        url = 'https://raw.githubusercontent.com/evil-org/evil-repo/main/README.md'
+        with pytest.raises(URLValidationError):
+            validate_urls(url)

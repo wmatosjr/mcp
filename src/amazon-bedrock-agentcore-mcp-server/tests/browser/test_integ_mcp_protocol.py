@@ -480,7 +480,7 @@ class TestToolInvocation:
         """search_agentcore_docs can be called through protocol."""
         server = _build_server()
         async with create_connected_server_and_client_session(server) as client:
-            result = await client.call_tool('search_agentcore_docs', {'query': 'browser'})
+            result = await client.call_tool('search_agentcore_docs', {'query': 'gateway'})
 
             assert len(result.content) > 0
 

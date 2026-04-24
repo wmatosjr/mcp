@@ -24,8 +24,8 @@ class TestConfig:
         """Test Config can be initialized with custom values."""
         # Arrange
         custom_urls = [
-            'https://aws.github.io/bedrock-agentcore-starter-toolkit/doc1',
-            'https://aws.github.io/bedrock-agentcore-starter-toolkit/doc1',
+            'https://raw.githubusercontent.com/aws/agentcore-cli/main/docs/commands.md',
+            'https://raw.githubusercontent.com/aws/agentcore-cli/main/docs/memory.md',
         ]
         custom_timeout = 60.0
         custom_user_agent = 'custom-agent/2.0'
@@ -86,15 +86,15 @@ class TestConfig:
         # Assert
         for url in config.llm_texts_url:
             assert url.startswith('https://')
-            assert 'llms.txt' in url
+            assert 'agentcore-cli' in url
 
     def test_config_supports_multiple_llm_urls(self):
         """Test config supports multiple LLM text URLs."""
         # Arrange
         multiple_urls = [
-            'https://aws.github.io/bedrock-agentcore-starter-toolkit/doc1',
-            'https://aws.github.io/bedrock-agentcore-starter-toolkit/doc2',
-            'https://aws.github.io/bedrock-agentcore-starter-toolkit/doc3',
+            'https://raw.githubusercontent.com/aws/agentcore-cli/main/docs/commands.md',
+            'https://raw.githubusercontent.com/aws/agentcore-cli/main/docs/memory.md',
+            'https://raw.githubusercontent.com/aws/agentcore-cli/main/docs/gateway.md',
         ]
 
         # Act

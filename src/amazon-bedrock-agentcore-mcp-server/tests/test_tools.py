@@ -14,42 +14,114 @@
 
 """Tests for AgentCore management tools."""
 
-from awslabs.amazon_bedrock_agentcore_mcp_server.tools import gateway
-from awslabs.amazon_bedrock_agentcore_mcp_server.tools.memory.guide import (
-    MEMORY_GUIDE,
-    GuideTools,
-)
-from awslabs.amazon_bedrock_agentcore_mcp_server.tools.memory.models import (
-    MemoryGuideResponse,
-)
+from awslabs.amazon_bedrock_agentcore_mcp_server.tools import gateway, memory, runtime
+from unittest.mock import patch
+
+
+_MOCK_GUIDE_RESULT = {
+    'guide': '# Mock Guide Content',
+    'source': 'bundled',
+    'bundled_as_of': '2026-03-30',
+    'live_url': 'https://example.com/doc.md',
+}
+
+
+class TestRuntimeTool:
+    """Test cases for the runtime management tool."""
+
+    @patch(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.runtime.load_guide',
+        return_value=_MOCK_GUIDE_RESULT,
+    )
+    def test_manage_agentcore_runtime_returns_guide(self, mock_load):
+        """Test that manage_agentcore_runtime returns a guide dict."""
+        result = runtime.manage_agentcore_runtime()
+
+        assert isinstance(result, dict)
+        assert 'guide' in result
+        assert isinstance(result['guide'], str)
+        assert len(result['guide']) > 0
+        assert 'source' in result
+        assert 'bundled_as_of' in result
+        assert 'live_url' in result
+        mock_load.assert_called_once()
+
+    @patch(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.runtime.load_guide',
+        return_value=_MOCK_GUIDE_RESULT,
+    )
+    def test_runtime_calls_load_guide_with_correct_args(self, mock_load):
+        """Test that runtime tool passes correct bundled file and URL."""
+        runtime.manage_agentcore_runtime()
+
+        args = mock_load.call_args
+        assert args[0][0] == 'runtime.md'
+        assert 'agentcore-cli' in args[0][1]
+        assert 'commands.md' in args[0][1]
 
 
 class TestMemoryTool:
-    """Test cases for the memory guide tool."""
+    """Test cases for the memory management tool."""
 
-    async def test_get_memory_guide_returns_guide(self):
-        """Test that get_memory_guide returns a MemoryGuideResponse."""
-        from unittest.mock import MagicMock
+    @patch(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.memory.load_guide',
+        return_value=_MOCK_GUIDE_RESULT,
+    )
+    def test_manage_agentcore_memory_returns_guide(self, mock_load):
+        """Test that manage_agentcore_memory returns a guide dict."""
+        result = memory.manage_agentcore_memory()
 
-        tools = GuideTools()
-        result = await tools.get_memory_guide(ctx=MagicMock())
-        assert isinstance(result, MemoryGuideResponse)
-        assert len(result.guide) > 0
+        assert isinstance(result, dict)
+        assert 'guide' in result
+        assert isinstance(result['guide'], str)
+        assert len(result['guide']) > 0
+        assert 'source' in result
+        assert 'bundled_as_of' in result
+        assert 'live_url' in result
+        mock_load.assert_called_once()
 
-    def test_memory_guide_constant_is_populated(self):
-        """Test that MEMORY_GUIDE constant has substantial content."""
-        assert isinstance(MEMORY_GUIDE, str)
-        assert len(MEMORY_GUIDE) > 100
-        assert 'AgentCore Memory' in MEMORY_GUIDE
+    @patch(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.memory.load_guide',
+        return_value=_MOCK_GUIDE_RESULT,
+    )
+    def test_memory_calls_load_guide_with_correct_args(self, mock_load):
+        """Test that memory tool passes correct bundled file and URL."""
+        memory.manage_agentcore_memory()
+
+        args = mock_load.call_args
+        assert args[0][0] == 'memory.md'
+        assert 'agentcore-cli' in args[0][1]
+        assert 'memory.md' in args[0][1]
 
 
 class TestGatewayTool:
     """Test cases for the gateway management tool."""
 
-    def test_manage_agentcore_gateway_returns_guide(self):
-        """Test that manage_agentcore_gateway returns a deployment guide."""
+    @patch(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.gateway.load_guide',
+        return_value=_MOCK_GUIDE_RESULT,
+    )
+    def test_manage_agentcore_gateway_returns_guide(self, mock_load):
+        """Test that manage_agentcore_gateway returns a guide dict."""
         result = gateway.manage_agentcore_gateway()
         assert isinstance(result, dict)
-        assert 'deployment_guide' in result
-        assert isinstance(result['deployment_guide'], str)
-        assert len(result['deployment_guide']) > 0
+        assert 'guide' in result
+        assert isinstance(result['guide'], str)
+        assert len(result['guide']) > 0
+        assert 'source' in result
+        assert 'bundled_as_of' in result
+        assert 'live_url' in result
+        mock_load.assert_called_once()
+
+    @patch(
+        'awslabs.amazon_bedrock_agentcore_mcp_server.tools.gateway.load_guide',
+        return_value=_MOCK_GUIDE_RESULT,
+    )
+    def test_gateway_calls_load_guide_with_correct_args(self, mock_load):
+        """Test that gateway tool passes correct bundled file and URL."""
+        gateway.manage_agentcore_gateway()
+
+        args = mock_load.call_args
+        assert args[0][0] == 'gateway.md'
+        assert 'agentcore-cli' in args[0][1]
+        assert 'gateway.md' in args[0][1]

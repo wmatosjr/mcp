@@ -28,13 +28,17 @@ class TestCache:
         cache._URL_TITLES = {}
         cache._LINKS_LOADED = False
 
-    @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.doc_fetcher.parse_llms_txt')
+    @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.cache._load_bundled_llms_txt')
+    @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.doc_fetcher.parse_llms_txt_content')
     @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.text_processor.normalize')
     @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.text_processor.index_title_variants')
-    def test_load_links_only(self, mock_index_variants, mock_normalize, mock_parse_llms):
+    def test_load_links_only(
+        self, mock_index_variants, mock_normalize, mock_parse_content, mock_load_bundled
+    ):
         """Test load_links_only initializes cache with document titles."""
-        # Arrange
-        mock_parse_llms.return_value = [
+        # Arrange — default config has empty llm_texts_url, so bundled path is used
+        mock_load_bundled.return_value = '# bundled content'
+        mock_parse_content.return_value = [
             ('AgentCore Overview', 'https://example.com/overview'),
             ('Getting Started', 'https://example.com/getting-started'),
         ]
@@ -53,6 +57,37 @@ class TestCache:
         assert len(cache._URL_CACHE) == 2
         assert cache._URL_CACHE['https://example.com/overview'] is None
         assert cache._URL_CACHE['https://example.com/getting-started'] is None
+        mock_load_bundled.assert_called_once()
+        mock_parse_content.assert_called_once_with('# bundled content')
+
+    @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.doc_fetcher.parse_llms_txt')
+    @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.text_processor.normalize')
+    @patch('awslabs.amazon_bedrock_agentcore_mcp_server.utils.text_processor.index_title_variants')
+    def test_load_links_only_with_remote_urls(
+        self, mock_index_variants, mock_normalize, mock_parse_llms
+    ):
+        """Test load_links_only with remote llm_texts_url configured."""
+        # Arrange — override config to have a remote URL
+        original = cache.doc_config.llm_texts_url
+        cache.doc_config.llm_texts_url = ['https://example.com/llms.txt']
+        mock_parse_llms.return_value = [
+            ('AgentCore Overview', 'https://example.com/overview'),
+            ('Getting Started', 'https://example.com/getting-started'),
+        ]
+        mock_normalize.side_effect = lambda x: x
+        mock_index_variants.return_value = 'searchable title variants'
+
+        try:
+            # Act
+            cache.load_links_only()
+
+            # Assert
+            assert cache._LINKS_LOADED is True
+            assert cache._INDEX is not None
+            assert len(cache._URL_TITLES) == 2
+            mock_parse_llms.assert_called_once_with('https://example.com/llms.txt')
+        finally:
+            cache.doc_config.llm_texts_url = original
 
     def test_ensure_ready_calls_load_links_only(self):
         """Test ensure_ready calls load_links_only when not loaded."""

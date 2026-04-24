@@ -74,6 +74,19 @@ def parse_llms_txt(url: str) -> list[tuple[str, str]]:
 
     """
     txt = _get(url)
+    return parse_llms_txt_content(txt)
+
+
+def parse_llms_txt_content(txt: str) -> list[tuple[str, str]]:
+    """Parse llms.txt content string and extract document links.
+
+    Args:
+        txt: Raw text content of an llms.txt file
+
+    Returns:
+        List of (title, url) tuples extracted from markdown links
+
+    """
     links = []
     for match in _MD_LINK.finditer(txt):
         title = match.group(1).strip() or match.group(2).strip()
